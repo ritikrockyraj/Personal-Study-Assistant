@@ -1,8 +1,8 @@
 import json
 from typing import List, Dict, Any
-from langchain.prompts import PromptTemplate
-from langchain_openai import ChatOpenAI
-from langchain.chains import LLMChain
+from langchain_core.prompts import PromptTemplate
+from langchain_groq import ChatGroq
+from langchain_classic.chains import LLMChain
 import src
 
 
@@ -10,10 +10,10 @@ class QuizGenerator:
     def __init__(self, model_name: str = None, temperature: float = None):
         self.model_name = model_name or src.MODEL_NAME
         self.temperature = temperature if temperature is not None else 0.3
-        self.llm = ChatOpenAI(
+        self.llm = ChatGroq(
             model=self.model_name,
             temperature=self.temperature,
-            openai_api_key=src.OPENAI_API_KEY
+            groq_api_key=src.GROQ_API_KEY
         )
 
     def generate_quiz(self, text: str, num_questions: int = 5) -> List[Dict[str, Any]]:

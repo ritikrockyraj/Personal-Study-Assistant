@@ -1,8 +1,8 @@
 from typing import List, Optional
-from langchain.chains import RetrievalQA
-from langchain.prompts import PromptTemplate
-from langchain_openai import ChatOpenAI
-from langchain.schema import Document
+from langchain_classic.chains import RetrievalQA
+from langchain_core.prompts import PromptTemplate
+from langchain_groq import ChatGroq
+from langchain_core.documents import Document
 from src.vector_store import VectorStoreManager
 import src
 
@@ -11,10 +11,10 @@ class QAEngine:
     def __init__(self, model_name: str = None, temperature: float = None):
         self.model_name = model_name or src.MODEL_NAME
         self.temperature = temperature if temperature is not None else 0.0
-        self.llm = ChatOpenAI(
+        self.llm = ChatGroq(
             model=self.model_name,
             temperature=self.temperature,
-            openai_api_key=src.OPENAI_API_KEY
+            groq_api_key=src.GROQ_API_KEY
         )
         self.vector_store_manager = VectorStoreManager()
         self.qa_chain: Optional[RetrievalQA] = None

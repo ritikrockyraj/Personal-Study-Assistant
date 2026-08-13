@@ -5,7 +5,7 @@ from src.quiz_generator import QuizGenerator
 from src.flashcard_generator import FlashcardGenerator
 from src.qa_engine import QAEngine
 from src.vector_store import VectorStoreManager
-from langchain.schema import Document
+from langchain_core.documents import Document
 
 
 class StudyAssistant:
