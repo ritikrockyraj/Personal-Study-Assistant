@@ -10,7 +10,7 @@ if not GROQ_API_KEY:
 		GROQ_API_KEY = st.secrets.get("GROQ_API_KEY", "")
 	except Exception:
 		pass
-MODEL_NAME = os.getenv("MODEL_NAME", "llama-3.1-8b-instant")
+MODEL_NAME = os.getenv("MODEL_NAME", "openai/gpt-oss-20b")
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.2"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "1000"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
