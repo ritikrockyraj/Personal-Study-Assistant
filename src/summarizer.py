@@ -1,74 +1,36 @@
 from typing import List
-from langchain_classic.chains.summarize import load_summarize_chain
-from langchain_core.prompts import PromptTemplate
-from langchain_groq import ChatGroq
 from langchain_core.documents import Document
-import src
+from langchain_core.prompts import ChatPromptTemplate
+from src.llm import get_llm
 
 
 class Summarizer:
-    def __init__(self, model_name: str = None, temperature: float = None):
-        self.model_name = model_name or src.MODEL_NAME
-        self.temperature = temperature or src.TEMPERATURE
-        self.llm = ChatGroq(
-            model=self.model_name,
-            temperature=self.temperature,
-            groq_api_key=src.GROQ_API_KEY
-        )
+    def __init__(self, model_name=None, temperature=None):
+        self.temperature = 0.2 if temperature is None else temperature
+        self.llm = None
+
+    def _model(self):
+        if self.llm is None:
+            self.llm = get_llm(self.temperature)
+        return self.llm
 
     def summarize(self, text: str) -> str:
-        prompt_template = """
-        Write a concise summary of the following text. Capture the key points,
-        main ideas, and important details in a clear and organized manner.
-
-        Text:
-        {text}
-
-        CONCISE SUMMARY:
-        """
-        prompt = PromptTemplate(template=prompt_template, input_variables=["text"])
-        chain = load_summarize_chain(
-            self.llm,
-            chain_type="stuff",
-            prompt=prompt
-        )
-        docs = [Document(page_content=text)]
-        result = chain.invoke(docs)
-        return result["output_text"]
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Summarize the supplied study text accurately. Organize the main idea, key concepts, and important details. Do not add unsupported claims."),
+            ("human", "{text}"),
+        ])
+        return (prompt | self._model()).invoke({"text": text[:30000]}).content
 
     def summarize_chunks(self, chunks: List[Document]) -> str:
-        map_prompt_template = """
-        Write a concise summary of the following:
-        "{text}"
-        CONCISE SUMMARY:
-        """
-        map_prompt = PromptTemplate(
-            template=map_prompt_template,
-            input_variables=["text"]
-        )
-
-        combine_prompt_template = """
-        The following is a set of summaries from different sections of a document:
-        {text}
-
-        Based on these summaries, create a comprehensive final summary that:
-        1. Identifies the main topic and purpose
-        2. Lists all key points and concepts
-        3. Highlights important details and examples
-        4. Flows logically from one point to the next
-
-        COMPREHENSIVE SUMMARY:
-        """
-        combine_prompt = PromptTemplate(
-            template=combine_prompt_template,
-            input_variables=["text"]
-        )
-
-        chain = load_summarize_chain(
-            self.llm,
-            chain_type="map_reduce",
-            map_prompt=map_prompt,
-            combine_prompt=combine_prompt
-        )
-        result = chain.invoke(chunks)
-        return result["output_text"]
+        # Map-reduce: summarize each chunk, then synthesize the section summaries.
+        map_prompt = ChatPromptTemplate.from_messages([
+            ("system", "Summarize this section faithfully in concise study notes; retain key terms and facts."),
+            ("human", "{text}"),
+        ])
+        llm = self._model()
+        mapped = [(map_prompt | llm).invoke({"text": d.page_content}).content for d in chunks]
+        combine_prompt = ChatPromptTemplate.from_messages([
+            ("system", "Combine these section notes into a coherent, non-repetitive document summary. Preserve key ideas and distinctions; do not introduce facts."),
+            ("human", "{text}"),
+        ])
+        return (combine_prompt | self.llm).invoke({"text": "\n\n".join(mapped)}).content

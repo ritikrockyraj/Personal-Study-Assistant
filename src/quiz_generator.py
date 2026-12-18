@@ -1,85 +1,51 @@
 import json
 from typing import List, Dict, Any
-from langchain_core.prompts import PromptTemplate
-from langchain_groq import ChatGroq
-from langchain_classic.chains import LLMChain
-import src
+from langchain_core.prompts import ChatPromptTemplate
+from src.llm import get_llm
+
+
+def _json_from_response(text: str):
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end < start:
+        raise ValueError("Model did not return a JSON array. Please try again.")
+    return json.loads(text[start:end + 1])
 
 
 class QuizGenerator:
-    def __init__(self, model_name: str = None, temperature: float = None):
-        self.model_name = model_name or src.MODEL_NAME
-        self.temperature = temperature if temperature is not None else 0.3
-        self.llm = ChatGroq(
-            model=self.model_name,
-            temperature=self.temperature,
-            groq_api_key=src.GROQ_API_KEY
-        )
+    def __init__(self, model_name=None, temperature=None):
+        self.temperature = 0.3 if temperature is None else temperature
+        self.llm = None
+
+    def _model(self):
+        if self.llm is None:
+            self.llm = get_llm(self.temperature)
+        return self.llm
 
     def generate_quiz(self, text: str, num_questions: int = 5) -> List[Dict[str, Any]]:
-        prompt_template = """
-        Based on the following text, create {num_questions} multiple-choice questions.
-        Each question should have 4 options (A, B, C, D) with one correct answer.
-
-        Format the output as a JSON array of objects with this structure:
-        [
-            {{
-                "question": "The question text",
-                "options": {{
-                    "A": "Option A",
-                    "B": "Option B",
-                    "C": "Option C",
-                    "D": "Option D"
-                }},
-                "correct_answer": "A",
-                "explanation": "Brief explanation of why this is correct"
-            }}
-        ]
-
-        Text:
-        {text}
-
-        Output ONLY the JSON array, no additional text:
-        """
-        prompt = PromptTemplate(
-            template=prompt_template,
-            input_variables=["text", "num_questions"]
-        )
-        chain = LLMChain(llm=self.llm, prompt=prompt)
-        response = chain.invoke({"text": text, "num_questions": num_questions})
-        output = response["text"].strip()
-
-        if output.startswith("```json"):
-            output = output[7:]
-        if output.startswith("```"):
-            output = output[3:]
-        if output.endswith("```"):
-            output = output[:-3]
-        output = output.strip()
-
-        questions = json.loads(output)
-        return questions
+        if not text.strip():
+            raise ValueError("Document text is empty.")
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Create exactly {num_questions} source-grounded MCQs. Return only a JSON array. Each object must contain question, options (A-D), correct_answer (A/B/C/D), and explanation. Do not invent facts."),
+            ("human", "Study material:\n{text}"),
+        ])
+        response = (prompt | self._model()).invoke({"text": text[:30000], "num_questions": num_questions})
+        questions = _json_from_response(response.content)
+        if not isinstance(questions, list) or not questions:
+            raise ValueError("No quiz questions were generated.")
+        return questions[:num_questions]
 
     def grade_quiz(self, questions: List[Dict[str, Any]], answers: List[str]) -> Dict[str, Any]:
-        correct = 0
         results = []
-
-        for i, (question, answer) in enumerate(zip(questions, answers)):
-            is_correct = answer.upper() == question["correct_answer"].upper()
-            if is_correct:
-                correct += 1
-            results.append({
-                "question_number": i + 1,
-                "user_answer": answer,
-                "correct_answer": question["correct_answer"],
-                "is_correct": is_correct,
-                "explanation": question["explanation"]
-            })
-
-        score = (correct / len(questions)) * 100 if questions else 0
-        return {
-            "score": score,
-            "correct": correct,
-            "total": len(questions),
-            "results": results
-        }
+        for i, question in enumerate(questions):
+            answer = answers[i] if i < len(answers) else ""
+            correct_answer = str(question.get("correct_answer", "")).upper()
+            is_correct = str(answer).upper() == correct_answer
+            results.append({"question_number": i + 1, "user_answer": answer,
+                "correct_answer": correct_answer, "is_correct": is_correct,
+                "explanation": question.get("explanation", "")})
+        correct = sum(r["is_correct"] for r in results)
+        return {"score": correct / len(questions) * 100 if questions else 0.0,
+                "correct": correct, "total": len(questions), "results": results}

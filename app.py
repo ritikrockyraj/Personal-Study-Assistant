@@ -174,8 +174,9 @@ with main_col:
                     st.markdown(f"**Answer:** {result['answer']}")
                     if result["source_documents"]:
                         with st.expander("View Sources"):
-                            for i, src in enumerate(result["source_documents"]):
-                                st.markdown(f"**Source {i + 1}:**")
-                                st.text(src)
+                            for i, doc in enumerate(result["source_documents"]):
+                                page = doc.metadata.get("page", "?")
+                                st.markdown(f"**Source {i + 1} · page {page}:**")
+                                st.text(doc.page_content)
                 except ValueError as e:
                     st.error(str(e))
