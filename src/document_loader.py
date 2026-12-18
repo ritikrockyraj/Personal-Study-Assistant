@@ -33,6 +33,11 @@ class DocumentLoader:
         if not docs:
             raise ValueError("No documents loaded. Call load() first.")
         self.chunks = self.text_splitter.split_documents(docs)
+        if not self.chunks:
+            raise ValueError(
+                "No readable text found in this file. If it is a scanned PDF, "
+                "upload an OCR-processed PDF or a TXT file."
+            )
         return self.chunks
 
     def get_full_text(self) -> str:

@@ -29,6 +29,8 @@ streamlit run app.py
 ```
 Upload a PDF/TXT in the sidebar, click **Load Document**, and choose an action. The MiniLM model downloads on first use. Generated outputs are saved under `outputs/`.
 
+For Streamlit Community Cloud, add `GROQ_API_KEY` in the app's **Settings > Secrets**. Keep the key out of source files and commits.
+
 ## Configuration
 | Variable | Purpose | Default |
 |---|---|---|

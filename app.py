@@ -36,8 +36,11 @@ with st.sidebar:
 
         if st.button("Load Document"):
             with st.spinner("Processing document..."):
-                result = st.session_state.assistant.load_document(file_path)
-                st.success(result)
+                try:
+                    result = st.session_state.assistant.load_document(file_path)
+                    st.success(result)
+                except ValueError as e:
+                    st.error(str(e))
 
     st.divider()
     st.header("Actions")

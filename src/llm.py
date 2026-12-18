@@ -4,7 +4,10 @@ import src
 
 def get_llm(temperature=None):
     if not src.GROQ_API_KEY:
-        raise ValueError("GROQ_API_KEY is missing. Add it to your .env file.")
+        raise ValueError(
+            "GROQ_API_KEY is missing. Set it in your environment, .env file, "
+            "or Streamlit secrets."
+        )
     from langchain_groq import ChatGroq
     return ChatGroq(
         model=src.MODEL_NAME,

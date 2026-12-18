@@ -40,6 +40,17 @@ class TestDocumentLoader(unittest.TestCase):
         finally:
             os.unlink(temp_path)
 
+    def test_empty_document_error(self):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
+            f.write(" \n\t ")
+            f.flush()
+            temp_path = f.name
+        try:
+            with self.assertRaisesRegex(ValueError, "No readable text found"):
+                self.loader.load_and_chunk(temp_path)
+        finally:
+            os.unlink(temp_path)
+
     def test_get_full_text(self):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write("Hello World")

@@ -21,10 +21,14 @@ class StudyAssistant:
         self.chunks: List[Document] = []
 
     def load_document(self, file_path: str) -> str:
+        document_loader = DocumentLoader()
+        documents = document_loader.load(file_path)
+        chunks = document_loader.chunk_documents(documents)
+        self.qa_engine.build_index(chunks)
+        self.document_loader = document_loader
         self.loaded_file_path = file_path
-        self.documents = self.document_loader.load(file_path)
-        self.chunks = self.document_loader.chunk_documents(self.documents)
-        self.qa_engine.build_index(self.chunks)
+        self.documents = documents
+        self.chunks = chunks
         return f"Loaded {len(self.documents)} pages, split into {len(self.chunks)} chunks."
 
     def get_full_text(self) -> str:
